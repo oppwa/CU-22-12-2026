@@ -251,21 +251,44 @@ function renderPrograms(){
     e.tipos[t] = (e.tipos[t] || 0) + p.count;
     e.total += p.count;
   }));
-  const esPosgrado = r => !!(r.tipos['Maestría'] || r.tipos['Doctorado'] || r.tipos['Segunda Especialidad']);
-  const rango = r => r.tipos['Doctorado'] ? 2 : (r.tipos['Maestría'] ? 1 : 0);
-  const rows = Object.values(map).sort((a,b) =>
-    rango(a) - rango(b) || b.total - a.total || a.programa.localeCompare(b.programa, 'es'));
+
+  const tienePregrado = r => !!(r.tipos['Bachillerato'] || r.tipos['Título']);
+  const tieneSegunda  = r => !!r.tipos['Segunda Especialidad'];
+  const tieneMaestriaDoc = r => !!(r.tipos['Maestría'] || r.tipos['Doctorado']);
+
+  const grupoDe = r => {
+    if (tieneMaestriaDoc(r)) return 'Posgrado — Maestrías y Doctorados';
+    if (tieneSegunda(r))     return 'Posgrado — Segunda Especialidad';
+    if (tienePregrado(r))    return 'Pregrado';
+    return 'Otros';
+  };
+
+  const GRUPO_ORDEN = [
+    'Pregrado',
+    'Posgrado — Segunda Especialidad',
+    'Posgrado — Maestrías y Doctorados',
+    'Otros'
+  ];
+
+  const rows = Object.values(map).sort((a,b) => {
+    const ga = GRUPO_ORDEN.indexOf(grupoDe(a));
+    const gb = GRUPO_ORDEN.indexOf(grupoDe(b));
+    if (ga !== gb) return ga - gb;
+    return b.total - a.total || a.programa.localeCompare(b.programa, 'es');
+  });
+
   const max = rows.length ? Math.max(...rows.map(r => r.total)) : 1;
-  const hayPosgrado = rows.some(esPosgrado), hayPregrado = rows.some(r => !esPosgrado(r));
 
   document.getElementById('prog-legend').innerHTML = presentes.map(t =>
     `<span><i style="background:${CAT_META[t].color}"></i>${CAT_META[t].short}</span>`).join('');
 
-  let html = '', grupo = null;
+  let html = '', grupoActual = null;
   rows.forEach(r => {
-    const g = esPosgrado(r) ? 'Posgrado' : 'Pregrado';
-    if (hayPosgrado && hayPregrado && g !== grupo) { html += `<div class="prog-group">${g}</div>`; }
-    grupo = g;
+    const g = grupoDe(r);
+    if (g !== grupoActual) {
+      html += `<div class="prog-group">${g}</div>`;
+      grupoActual = g;
+    }
     const ts = presentes.filter(t => r.tipos[t]);
     const segs = ts.map(t => {
       const n = r.tipos[t], c = CAT_META[t].color;
